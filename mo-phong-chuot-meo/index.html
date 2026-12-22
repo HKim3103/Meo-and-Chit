@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chuột Lén Mèo — Mô Phỏng 2D</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Full-viewport 2D canvas stage -->
+    <canvas id="simCanvas" aria-label="Bàn mô phỏng 2D chuột lén mèo lấy phô mai"></canvas>
+
+    <!-- Top floating HUD -->
+    <header class="hud-top" aria-label="Thông tin mô phỏng">
+      <div class="hud-pill brand-pill">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+            <path d="M4 17.5L13.5 6.5L21 12.5V17.5H4Z" fill="#F5B82E" stroke="#9B6200" stroke-width="1.6" stroke-linejoin="round"/>
+            <circle cx="13.2" cy="14" r="1.4" fill="#C97F00"/>
+            <circle cx="17.5" cy="13.2" r="1.1" fill="#C97F00"/>
+            <circle cx="9.8" cy="15.2" r="1" fill="#C97F00"/>
+          </svg>
+        </span>
+        <span class="brand-title">Chuột Lén Mèo</span>
+        <span id="stateBadge" class="state-badge state-calm">Đang rón rén</span>
+      </div>
+
+      <div class="hud-pill stats-pill">
+        <div class="stat-item timer-item" title="Thời gian ván chơi hiện tại">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="13" r="8"/>
+            <path d="M12 9v4l2.5 1.8"/>
+            <path d="M9.5 2.5h5"/>
+          </svg>
+          <strong id="timerValue" class="timer-value">00:00.0</strong>
+        </div>
+        <div class="stat-sep"></div>
+        <div class="stat-item" title="Số phô mai chuột đã mang về tổ">
+          <span class="stat-dot stat-cheese" aria-hidden="true"></span>
+          <span class="stat-label">Về tổ</span>
+          <strong id="scoreDelivered" class="stat-value">0</strong>
+        </div>
+        <div class="stat-sep"></div>
+        <div class="stat-item" title="Số lần chuột bị mèo bắt hoặc dính bẫy">
+          <span class="stat-dot stat-caught" aria-hidden="true"></span>
+          <span class="stat-label">Bị bắt</span>
+          <strong id="scoreCaught" class="stat-value">0</strong>
+        </div>
+        <div class="stat-sep hide-narrow"></div>
+        <div class="stat-item hide-narrow" title="Số lượng trên sàn (Chuột / Mèo / Phô mai / Bẫy)">
+          <span class="stat-label mini-counts">
+            <span id="countMice">5</span> chuột ·
+            <span id="countCats">1</span>/7 mèo ·
+            <span id="countCheese">0</span> phô mai ·
+            <span id="countTraps">0</span> bẫy
+          </span>
+        </div>
+      </div>
+
+      <div class="hud-pill quick-pill lesson-pill-wrap">
+        <button id="btnLessonMenu" class="lesson-btn" type="button" title="Xem bài học của đàn chuột & đàn mèo" aria-expanded="false">
+          <span class="lesson-dot" aria-hidden="true"></span>
+          <strong id="lessonCount">0</strong>
+          <span class="lesson-vs">·</span>
+          <span class="lesson-dot dot-cat" aria-hidden="true"></span>
+          <strong id="catLessonCount">0</strong>
+        </button>
+        <div id="lessonPopover" class="lesson-popover hidden" role="dialog" aria-label="Bài học đàn chuột và đàn mèo">
+          <div class="lesson-section">
+            <div class="lesson-head">
+              <div>
+                <div class="lesson-title">Trí nhớ đàn chuột</div>
+                <div id="lessonTier" class="lesson-tier">Tân binh (chưa có bài học)</div>
+              </div>
+              <button id="btnClearMemory" class="mini-reset-btn" type="button" title="Xóa bài học của đàn chuột">Xóa</button>
+            </div>
+            <div class="skill-list">
+              <div class="skill-row">
+                <div class="skill-meta"><span>Né tầm nhìn mèo</span><strong id="skillCautionPct">0%</strong></div>
+                <div class="skill-bar"><div id="skillCautionBar" class="skill-fill fill-stealth" style="width:0%"></div></div>
+              </div>
+              <div class="skill-row">
+                <div class="skill-meta"><span>Đánh hơi &amp; tránh bẫy</span><strong id="skillTrapPct">0%</strong></div>
+                <div class="skill-bar"><div id="skillTrapBar" class="skill-fill fill-trap" style="width:0%"></div></div>
+              </div>
+              <div class="skill-row">
+                <div class="skill-meta"><span>Rón rén &amp; thoát thân</span><strong id="skillStealthPct">0%</strong></div>
+                <div class="skill-bar"><div id="skillStealthBar" class="skill-fill fill-mouse-evo" style="width:0%"></div></div>
+              </div>
+            </div>
+            <div id="lessonSummary" class="section-mini-note">0 lần mèo tóm · 0 lần sập bẫy · 0 điểm nhớ</div>
+          </div>
+
+          <div class="popover-sep"></div>
+
+          <div class="lesson-section">
+            <div class="lesson-head">
+              <div>
+                <div class="lesson-title cat-title">Kinh nghiệm đàn mèo</div>
+                <div id="catLessonTier" class="lesson-tier cat-tier">Mèo mới (chưa rút kinh nghiệm)</div>
+              </div>
+              <button id="btnClearCatMemory" class="mini-reset-btn" type="button" title="Xóa kinh nghiệm của đàn mèo">Xóa</button>
+            </div>
+            <div class="skill-list">
+              <div class="skill-row">
+                <div class="skill-meta"><span>Nhạy bén &amp; tầm nhìn</span><strong id="catSkillVisionPct">0%</strong></div>
+                <div class="skill-bar"><div id="catSkillVisionBar" class="skill-fill fill-cat" style="width:0%"></div></div>
+              </div>
+              <div class="skill-row">
+                <div class="skill-meta"><span>Tốc độ &amp; sức đuổi</span><strong id="catSkillChasePct">0%</strong></div>
+                <div class="skill-bar"><div id="catSkillChaseBar" class="skill-fill fill-cat-chase" style="width:0%"></div></div>
+              </div>
+              <div class="skill-row">
+                <div class="skill-meta"><span>Chống mồi nhử &amp; đón đầu</span><strong id="catSkillCounterPct">0%</strong></div>
+                <div class="skill-bar"><div id="catSkillCounterBar" class="skill-fill fill-cat-counter" style="width:0%"></div></div>
+              </div>
+            </div>
+            <div id="catLessonSummary" class="section-mini-note">0 chuột thoát · 0 mất phô mai · 0 bị dụ · 0 điểm canh</div>
+          </div>
+
+          <div class="lesson-footer">
+            <button id="btnClearAllMemory" class="mini-reset-btn wide-reset" type="button">Xóa trí nhớ cả chuột &amp; mèo</button>
+            <div class="role-legend">
+              <span><i style="background:#d96c27"></i>Đột kích</span>
+              <span><i style="background:#2b8f64"></i>Ẩn thân</span>
+              <span><i style="background:#2e7eb8"></i>Đánh vòng</span>
+              <span><i style="background:#9d50b8"></i>Trinh sát</span>
+            </div>
+          </div>
+        </div>
+
+        <button id="btnHelp" class="icon-btn" type="button" title="Hướng dẫn chơi &amp; phím tắt (H)" aria-label="Hướng dẫn chơi">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M9.4 9.2a2.6 2.6 0 1 1 4.2 2c-.9.7-1.6 1.2-1.6 2.3"/>
+            <circle cx="12" cy="16.8" r="0.8" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+
+        <button id="btnAudio" class="icon-btn" type="button" title="Bật/tắt âm thanh (M)" aria-label="Bật hoặc tắt âm thanh">
+          <svg id="iconAudioOn" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+            <path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/>
+          </svg>
+          <svg id="iconAudioOff" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="22" y1="9" x2="16" y2="15"/>
+            <line x1="16" y1="9" x2="22" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Subtle contextual hint pill above bottom dock -->
+    <div id="hintBanner" class="hint-banner" role="status" aria-live="polite">
+      Click lên sàn để đặt • Kéo để vẽ tường • Chuột phải để xóa
+    </div>
+
+    <!-- Bottom floating Tool Dock -->
+    <footer class="hud-bottom" aria-label="Thanh công cụ đặt vật thể">
+      <div class="dock-pill">
+        <div class="tool-group" role="toolbar" aria-label="Công cụ thêm vật thể">
+          <button class="tool-btn" type="button" data-tool="mouse" title="Click để thêm chuột (Phím 1)">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+                <circle cx="8.2" cy="7.8" r="3.4" fill="#9E9794" stroke="#4F4643" stroke-width="1.4"/>
+                <circle cx="8.2" cy="7.8" r="1.8" fill="#F2A7AF"/>
+                <circle cx="15.8" cy="7.8" r="3.4" fill="#9E9794" stroke="#4F4643" stroke-width="1.4"/>
+                <circle cx="15.8" cy="7.8" r="1.8" fill="#F2A7AF"/>
+                <path d="M6.8 14.2C6.8 10.6 9.1 8.6 12 8.6C14.9 8.6 17.2 10.6 17.2 14.2C17.2 17.4 14.6 19.6 12 20.1C9.4 19.6 6.8 17.4 6.8 14.2Z" fill="#968F8D" stroke="#4F4643" stroke-width="1.4"/>
+                <circle cx="9.8" cy="13.5" r="1.1" fill="#1F1917"/>
+                <circle cx="14.2" cy="13.5" r="1.1" fill="#1F1917"/>
+                <circle cx="12" cy="17.8" r="1.3" fill="#EE8592"/>
+              </svg>
+            </span>
+            <span class="tool-name">Chuột</span>
+            <kbd>1</kbd>
+          </button>
+
+          <button class="tool-btn active" type="button" data-tool="cat" title="Click để thêm mèo (Phím 2)">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+                <path d="M6 10.5L5.2 4.8L10 7.7H14L18.8 4.8L18 10.5C19 12 19.2 14.3 18.2 16.2C17 18.4 14.7 19.5 12 19.5C9.3 19.5 7 18.4 5.8 16.2C4.8 14.3 5 12 6 10.5Z" fill="#E9913F" stroke="#7A3E10" stroke-width="1.5" stroke-linejoin="round"/>
+                <circle cx="9.3" cy="12.7" r="1.15" fill="#2A1B12"/>
+                <circle cx="14.7" cy="12.7" r="1.15" fill="#2A1B12"/>
+                <path d="M10.8 15.3L12 16.3L13.2 15.3" stroke="#5A2B0C" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span class="tool-name">Mèo</span>
+            <kbd>2</kbd>
+          </button>
+
+          <button class="tool-btn" type="button" data-tool="cheese" title="Click để thêm phô mai (Phím 3)">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+                <path d="M3.8 17L12.5 5.8L20.5 11.4V17H3.8Z" fill="#F9C938" stroke="#9B6600" stroke-width="1.5" stroke-linejoin="round"/>
+                <circle cx="12.2" cy="13.5" r="1.5" fill="#CE8500"/>
+                <circle cx="16.8" cy="13.3" r="1.1" fill="#CE8500"/>
+                <circle cx="9" cy="14.9" r="0.9" fill="#CE8500"/>
+              </svg>
+            </span>
+            <span class="tool-name">Phô mai</span>
+            <kbd>3</kbd>
+          </button>
+
+          <button class="tool-btn" type="button" data-tool="trap" title="Click để đặt bẫy chuột (Phím 4)">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+                <rect x="3.5" y="7" width="17" height="10.5" rx="2" fill="#C48A55" stroke="#6B421E" stroke-width="1.5"/>
+                <path d="M7.5 15.2V10.5C7.5 9.1 9.5 9.1 9.5 10.5V15.2" stroke="#4D545E" stroke-width="1.8" stroke-linecap="round"/>
+                <rect x="12.5" y="9.5" width="4.5" height="5.5" rx="0.8" fill="#D94B43" stroke="#7A1D19" stroke-width="1.3"/>
+                <circle cx="14.7" cy="12.2" r="1.1" fill="#FCE16A"/>
+              </svg>
+            </span>
+            <span class="tool-name">Bẫy</span>
+            <kbd>4</kbd>
+          </button>
+
+          <button class="tool-btn" type="button" data-tool="wall" title="Click hoặc kéo để xây tường (Phím 5)">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+                <rect x="3" y="5" width="18" height="14" rx="2" fill="#D9C7AF" stroke="#725841" stroke-width="1.5"/>
+                <line x1="3" y1="12" x2="21" y2="12" stroke="#725841" stroke-width="1.3"/>
+                <line x1="12" y1="5" x2="12" y2="12" stroke="#725841" stroke-width="1.3"/>
+                <line x1="8" y1="12" x2="8" y2="19" stroke="#725841" stroke-width="1.3"/>
+                <line x1="16" y1="12" x2="16" y2="19" stroke="#725841" stroke-width="1.3"/>
+              </svg>
+            </span>
+            <span class="tool-name">Tường</span>
+            <kbd>5</kbd>
+          </button>
+
+          <button class="tool-btn" type="button" data-tool="nest" title="Click để tạo thêm ổ chuột an toàn (Phím 6)">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+                <circle cx="12" cy="12.5" r="8.5" fill="#B88B57" stroke="#5E3C1E" stroke-width="1.5"/>
+                <path d="M6.8 16.5C6.8 11.4 9.1 8.4 12 8.4C14.9 8.4 17.2 11.4 17.2 16.5Z" fill="#2A180E"/>
+                <path d="M7.5 16.5C7.5 12.2 9.5 9.8 12 9.8C14.5 9.8 16.5 12.2 16.5 16.5" stroke="#855830" stroke-width="1.1"/>
+              </svg>
+            </span>
+            <span class="tool-name">Ổ chuột</span>
+            <kbd>6</kbd>
+          </button>
+
+          <button class="tool-btn tool-erase" type="button" data-tool="erase" title="Click hoặc kéo để xóa vật thể (Phím 7 hoặc chuột phải)">
+            <span class="tool-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 20H7L3 16c-.6-.6-.6-1.5 0-2.1l9.9-9.9c.6-.6 1.5-.6 2.1 0l6 6c.6.6.6 1.5 0 2.1L13.1 20"/>
+                <path d="M9.5 7.5l7 7"/>
+              </svg>
+            </span>
+            <span class="tool-name">Xóa</span>
+            <kbd>7</kbd>
+          </button>
+        </div>
+
+        <div class="dock-sep"></div>
+
+        <div class="ctrl-group">
+          <button id="btnPlayPause" class="ctrl-btn" type="button" title="Tạm dừng / Tiếp tục (Space)" aria-label="Tạm dừng hoặc tiếp tục">
+            <svg id="iconPause" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+              <rect x="6" y="4.5" width="4.2" height="15" rx="1.2"/>
+              <rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2"/>
+            </svg>
+            <svg id="iconPlay" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+              <path d="M6.5 4.8L19.2 12L6.5 19.2V4.8Z"/>
+            </svg>
+          </button>
+
+          <button id="btnAutoPlay" class="ctrl-btn text-ctrl autoplay-btn" type="button" title="Máy tính tự điều khiển đàn chuột, đặt ổ núp cứu nguy & tự qua màn (Phím A)" aria-pressed="false">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4" y="7" width="16" height="12" rx="3"/>
+              <path d="M12 3v4"/>
+              <circle cx="9.5" cy="13" r="1.2" fill="currentColor" stroke="none"/>
+              <circle cx="14.5" cy="13" r="1.2" fill="currentColor" stroke="none"/>
+              <path d="M9.5 16.2h5"/>
+            </svg>
+            <span id="autoPlayLabel">Máy chơi</span>
+          </button>
+
+          <button id="btnSpeed" class="ctrl-btn text-ctrl" type="button" title="Đổi tốc độ mô phỏng (T)">
+            <span id="speedLabel">1×</span>
+          </button>
+
+          <div class="popover-anchor">
+            <button id="btnViewMenu" class="ctrl-btn text-ctrl" type="button" title="Tùy chọn hiển thị lớp phủ" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+              <span class="hide-narrow">Hiển thị</span>
+            </button>
+            <div id="viewPopover" class="view-popover hidden" role="menu">
+              <label class="toggle-row">
+                <input id="optVision" type="checkbox" checked />
+                <span>Tầm nhìn mèo</span>
+              </label>
+              <label class="toggle-row">
+                <input id="optPath" type="checkbox" checked />
+                <span>Đường đi chuột (A*)</span>
+              </label>
+              <label class="toggle-row">
+                <input id="optRoles" type="checkbox" checked />
+                <span>Nhãn chiến thuật chuột</span>
+              </label>
+              <label class="toggle-row">
+                <input id="optMemory" type="checkbox" checked />
+                <span>Bài học đã nhớ</span>
+              </label>
+              <label class="toggle-row">
+                <input id="optDanger" type="checkbox" />
+                <span>Bản đồ nguy hiểm</span>
+              </label>
+              <label class="toggle-row">
+                <input id="optGrid" type="checkbox" />
+                <span>Lưới ô đặt</span>
+              </label>
+              <div class="popover-sep"></div>
+              <label class="toggle-row">
+                <input id="optAutoCheese" type="checkbox" />
+                <span>Tự thả phô mai (vô tận)</span>
+              </label>
+              <div class="popover-sep"></div>
+              <label class="toggle-row">
+                <input id="optMusic" type="checkbox" checked />
+                <span>Nhạc nền rón rén (B)</span>
+              </label>
+              <label class="toggle-row">
+                <input id="optSfx" type="checkbox" checked />
+                <span>Hiệu ứng âm thanh</span>
+              </label>
+              <div class="volume-row">
+                <span class="vol-label">Âm lượng</span>
+                <input id="optVolume" type="range" min="0" max="100" value="75" aria-label="Âm lượng tổng" />
+                <strong id="optVolumeVal" class="vol-val">75%</strong>
+              </div>
+            </div>
+          </div>
+
+          <button id="btnPreset" class="ctrl-btn text-ctrl preset-trigger" type="button" title="Chọn màn chơi (Lv.1 – Lv.15)">
+            <span id="presetDiffDot" class="diff-dot diff-easy" aria-hidden="true"></span>
+            <span id="presetLabel">Lv.1 · Bếp nhỏ</span>
+          </button>
+
+          <button id="btnClearExtras" class="ctrl-btn" type="button" title="Xóa hết phô mai, mèo, bẫy, tường bên trong" aria-label="Dọn sạch sàn">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/>
+              <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            </svg>
+          </button>
+
+          <button id="btnReset" class="ctrl-btn" type="button" title="Đặt lại màn hiện tại (R)" aria-label="Đặt lại">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+              <path d="M3 3v5h5"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- How-to-Play Modal -->
+    <div id="helpBackdrop" class="summary-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+      <div class="help-modal-card">
+        <div class="level-modal-head">
+          <div>
+            <h2 id="helpModalTitle" class="level-modal-title">Hướng dẫn chơi — Chuột Lén Mèo</h2>
+            <div class="level-modal-sub">Can thiệp trực tiếp giữa trận · 15 màn tăng dần · Chuột &amp; Mèo cùng học hỏi</div>
+          </div>
+          <button id="btnCloseHelp" class="icon-btn close-modal-btn" type="button" aria-label="Đóng hướng dẫn">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="6" y1="6" x2="18" y2="18"/>
+              <line x1="18" y1="6" x2="6" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="help-grid">
+          <section class="help-card">
+            <h3>Mục tiêu &amp; cách tính sao</h3>
+            <ul>
+              <li>Lấy hết phô mai mang về tổ để qua màn và lưu kỷ lục thời gian (<code>Lv.1 → Lv.15</code>).</li>
+              <li><strong>Đánh giá 3 ★</strong> chỉ tính <strong>chuột đang cầm phô mai</strong> bị bắt: <code>0</code> lần = 3★, <code>1</code> lần = 2★, từ <code>2</code> lần = 1★.</li>
+              <li>Chuột làm mồi hy sinh dụ mèo <strong>không bị trừ sao</strong>.</li>
+            </ul>
+          </section>
+
+          <section class="help-card">
+            <h3>Dựng map &amp; can thiệp trực tiếp</h3>
+            <ul>
+              <li>Chọn công cụ bằng chuột hoặc phím <code>1 – 7</code> để thêm <strong>Chuột, Mèo (tối đa 7), Phô mai, Bẫy, Tường, Ổ chuột phụ (tối đa 6), Xóa</strong>.</li>
+              <li>Giữ chuột trái để kéo vẽ tường; <strong>chuột phải</strong> (hoặc kéo chuột phải) để xóa nhanh bất cứ lúc nào.</li>
+              <li>Đặt ổ phụ gần chuột đang nguy cấp để chuột tự chọn đường về gần và an toàn nhất.</li>
+            </ul>
+          </section>
+
+          <section class="help-card">
+            <h3>Chiến thuật Chuột &amp; Mèo</h3>
+            <ul>
+              <li>4 vai trò chuột: <strong style="color:#d96c27">Đột kích</strong>, <strong style="color:#2b8f64">Ẩn thân</strong>, <strong style="color:#2e7eb8">Đánh vòng</strong>, <strong style="color:#9d50b8">Trinh sát</strong> — lên cấp riêng theo kinh nghiệm.</li>
+              <li>Khi ở gần tổ và gặp nguy, chuột tự chui hẳn vào trong hố tối; lúc ít phô mai hơn chuột, đồng đội rảnh tự ra dụ mèo.</li>
+              <li>Mèo biết đón đầu, phối hợp chặn đường về ổ, lần theo hướng mất dấu, tuần tra quanh phô mai còn lại và <strong>tự bỏ đi nếu không có chuột</strong>.</li>
+            </ul>
+          </section>
+
+          <section class="help-card">
+            <h3>Phím tắt &amp; Âm thanh</h3>
+            <div class="shortcut-list">
+              <div><kbd>1</kbd>–<kbd>7</kbd><span>Chọn công cụ đặt / xóa</span></div>
+              <div><kbd>Space</kbd><span>Tạm dừng / tiếp tục</span></div>
+              <div><kbd>A</kbd><span>Bật/tắt <strong>Máy chơi</strong> (tự cứu &amp; qua màn)</span></div>
+              <div><kbd>T</kbd><span>Đổi tốc độ (0.5× → 3×)</span></div>
+              <div><kbd>L</kbd><span>Mở bảng chọn màn (1–15)</span></div>
+              <div><kbd>R</kbd><span>Chơi lại màn hiện tại</span></div>
+              <div><kbd>M</kbd><span>Tắt / bật toàn bộ âm thanh</span></div>
+              <div><kbd>B</kbd><span>Tắt / bật nhạc nền rón rén</span></div>
+              <div><kbd>H</kbd> / <kbd>?</kbd><span>Mở / đóng hướng dẫn này</span></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="help-modal-foot">
+          <span class="help-tip">Âm thanh &amp; nhạc nền chỉnh được ở nút <strong>Hiển thị</strong> (hoặc bấm phím <code>M</code> / <code>B</code>). Mở khóa âm thanh tự động sau cú click đầu tiên.</span>
+          <div class="help-foot-actions">
+            <button id="btnTestSound" class="sum-btn sum-secondary" type="button">Nghe thử âm thanh</button>
+            <button id="btnGotItHelp" class="sum-btn sum-primary" type="button">Đã hiểu, chơi ngay!</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Select Modal (Lv.1 - Lv.15) -->
+    <div id="levelBackdrop" class="summary-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="levelModalTitle">
+      <div class="level-modal-card">
+        <div class="level-modal-head">
+          <div>
+            <h2 id="levelModalTitle" class="level-modal-title">Chọn màn chơi (Lv.1 – Lv.15)</h2>
+            <div class="level-modal-sub">Tối đa 7 mèo · Mặc định 5 chuột · Độ khó tăng dần qua 15 cấp độ</div>
+          </div>
+          <button id="btnCloseLevels" class="icon-btn close-modal-btn" type="button" aria-label="Đóng bảng chọn màn">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="6" y1="6" x2="18" y2="18"/>
+              <line x1="18" y1="6" x2="6" y2="18"/>
+            </svg>
+          </button>
+        </div>
+        <div id="levelGrid" class="level-grid"></div>
+        <div class="level-modal-foot">
+          <label class="toggle-row inline-toggle">
+            <input id="optKeepMemoryOnLevel" type="checkbox" checked />
+            <span>Giữ bài học cả Chuột &amp; Mèo khi chuyển màn</span>
+          </label>
+          <span id="totalStarsLabel" class="total-stars-label">0 / 45 ★</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- End-of-round Summary Modal -->
+    <div id="summaryBackdrop" class="summary-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="summaryTitle">
+      <div class="summary-card">
+        <div class="summary-stars" id="summaryStars" aria-label="Đánh giá màn chơi">★★★</div>
+        <div id="summaryStarRule" class="summary-star-rule">Chỉ tính chuột đang cầm phô mai (mồi nhử không trừ sao)</div>
+        <h2 id="summaryTitle" class="summary-title">Hoàn thành!</h2>
+        <div id="summarySubtitle" class="summary-subtitle">Phòng bếp · Đã lấy sạch phô mai</div>
+
+        <div class="summary-hero">
+          <div class="hero-label">Thời gian hoàn thành</div>
+          <div id="summaryTime" class="hero-time">00:00.0</div>
+          <div id="summaryBest" class="hero-best">Kỷ lục mới!</div>
+        </div>
+
+        <div class="summary-grid">
+          <div class="sum-box">
+            <span class="sum-label">Phô mai về tổ</span>
+            <strong id="sumDelivered" class="sum-val">0</strong>
+          </div>
+          <div class="sum-box">
+            <span class="sum-label">Cầm phô mai bị bắt</span>
+            <strong id="sumCaught" class="sum-val">0</strong>
+          </div>
+          <div class="sum-box">
+            <span class="sum-label">Bài học Chuột</span>
+            <strong id="sumLessons" class="sum-val">0</strong>
+          </div>
+          <div class="sum-box">
+            <span class="sum-label">Bài học Mèo</span>
+            <strong id="sumCatLessons" class="sum-val">0</strong>
+          </div>
+        </div>
+
+        <div class="role-summary">
+          <div id="sumSquadNote" class="role-sum-title">Đóng góp theo chiến thuật</div>
+          <div id="roleSumList" class="role-sum-list"></div>
+        </div>
+
+        <div class="summary-actions">
+          <button id="btnReplayKeep" class="sum-btn sum-primary" type="button">Chơi lại (giữ bài học)</button>
+          <button id="btnNextPreset" class="sum-btn sum-secondary" type="button">Màn tiếp theo</button>
+          <button id="btnReplayFresh" class="sum-btn sum-ghost" type="button">Reset toàn bộ (xóa bài học)</button>
+          <button id="btnOpenLevelsFromSummary" class="sum-btn sum-ghost" type="button">Chọn màn (1–15)</button>
+          <button id="btnCloseSummary" class="sum-btn sum-ghost sum-span-2" type="button">Xem lại bàn chơi</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sim.js"></script>
+</body>
+</html>
